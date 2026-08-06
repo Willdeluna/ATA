@@ -1,0 +1,1689 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ATA CODE FINDER</title>
+<style>
+:root{
+  --amber:#fe7002;
+  --amber-hi:#ffb066;
+  --amber-dim:#8a4a12;
+  --bg:#000;
+  --panel:#0b0908;
+  --line:#241608;
+  --text:#d8d2cb;
+  --muted:#7d7269;
+  --hit:#3a2100;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text)}
+body{
+  font-family:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+  font-size:15px;line-height:1.35;
+  -webkit-text-size-adjust:100%;
+  padding-bottom:env(safe-area-inset-bottom);
+}
+body::after{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:50;
+  background:repeating-linear-gradient(180deg,rgba(255,255,255,.028) 0 1px,transparent 1px 3px);
+  mix-blend-mode:overlay;
+}
+header{
+  position:sticky;top:0;z-index:20;background:var(--bg);
+  border-bottom:1px solid var(--line);
+  padding:10px 12px calc(10px + env(safe-area-inset-top,0)) 12px;
+  padding-top:calc(10px + env(safe-area-inset-top,0));
+}
+.brand{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.brand h1{
+  font-size:13px;letter-spacing:.22em;margin:0;color:var(--amber);font-weight:700;
+}
+.brand .rev{font-size:10px;color:var(--muted);letter-spacing:.12em;margin-left:auto}
+.searchrow{display:flex;align-items:center;gap:8px;
+  border:1px solid var(--amber-dim);background:var(--panel);padding:8px 10px;border-radius:2px}
+.searchrow:focus-within{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber-dim),0 0 14px rgba(254,112,2,.18)}
+.caret{color:var(--amber);font-weight:700}
+#q{
+  flex:1;background:transparent;border:0;outline:0;color:var(--amber-hi);
+  font:inherit;font-size:16px;letter-spacing:.04em;caret-color:var(--amber);
+}
+#q::placeholder{color:#5b5148;letter-spacing:.06em}
+.clr{background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;padding:0 2px}
+.clr:hover{color:var(--amber)}
+.statusbar{display:flex;gap:10px;align-items:center;font-size:11px;color:var(--muted);
+  letter-spacing:.1em;margin-top:7px;min-height:14px;flex-wrap:wrap}
+.statusbar b{color:var(--amber);font-weight:600}
+.chip{
+  border:1px solid var(--line);color:var(--muted);background:transparent;font:inherit;font-size:11px;
+  letter-spacing:.08em;padding:2px 7px;border-radius:2px;cursor:pointer
+}
+.chip:hover{border-color:var(--amber-dim);color:var(--amber-hi)}
+.chip.on{border-color:var(--amber);color:var(--amber)}
+main{padding:12px 12px 60px}
+
+/* chapter grid (idle state) */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.card{
+  border:1px solid var(--line);background:var(--panel);padding:9px 10px;cursor:pointer;
+  border-radius:2px;text-align:left;font:inherit;color:var(--text);display:block;width:100%
+}
+.card:hover,.card:focus-visible{border-color:var(--amber);outline:none;background:#120b04}
+.card .num{color:var(--amber);font-size:20px;font-weight:700;letter-spacing:.04em;line-height:1}
+.card .nm{font-size:11px;color:var(--muted);letter-spacing:.06em;margin-top:5px;
+  text-transform:uppercase}
+.card .ct{font-size:10px;color:#4a423b;margin-top:4px}
+
+/* results */
+.grp{margin:14px 0 4px;font-size:11px;letter-spacing:.16em;color:var(--amber-dim);
+  border-bottom:1px solid var(--line);padding-bottom:4px}
+.row{
+  display:flex;gap:10px;align-items:flex-start;padding:7px 8px;border-left:2px solid transparent;
+  cursor:pointer;border-radius:2px
+}
+.row:hover{background:#0f0a05}
+.row.sel{background:var(--hit);border-left-color:var(--amber)}
+.row .code{color:var(--amber);font-weight:700;letter-spacing:.06em;min-width:4.6em;font-size:15px}
+.row.head .code{color:var(--amber-hi)}
+.row .ttl{flex:1;min-width:0}
+.row.head .ttl{color:#efe7df;font-weight:600}
+.row .chp{font-size:10px;color:#5a5148;letter-spacing:.08em;white-space:nowrap;padding-top:3px}
+mark{background:transparent;color:#fff;border-bottom:1px solid var(--amber);padding:0}
+.empty{color:var(--muted);padding:28px 6px;font-size:13px;line-height:1.6}
+.empty span{color:var(--amber)}
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(10px);
+  background:#160c02;border:1px solid var(--amber);color:var(--amber);
+  padding:8px 14px;font-size:12px;letter-spacing:.1em;border-radius:2px;
+  opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:60
+}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.hint{font-size:10px;color:#4a423b;letter-spacing:.08em;margin-top:18px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (max-width:420px){.row .chp{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>ATA CODE FINDER</h1>
+    <span class="rev">REV 11 JAN 2022</span>
+  </div>
+  <div class="searchrow">
+    <span class="caret">&gt;</span>
+    <input id="q" type="search" autocomplete="off" autocorrect="off" autocapitalize="off"
+           spellcheck="false" placeholder="search code or words — e.g. 2911, oil leak, thrust reverser">
+    <button class="clr" id="clr" title="Clear" hidden>ESC</button>
+  </div>
+  <div class="statusbar" id="status"></div>
+</header>
+<main id="out"></main>
+<div class="toast" id="toast"></div>
+
+<script>
+const RAW = `
+@05|MAINTENANCE CHECKS
+0510|Routine Checks
+>0514|Service
+>0515|ETOPS PDC, Transit Check, Overseas
+0530|Engine / System Checks
+>0531|Engine Operation Check (Maintenance Run-up)
+>0532|Engine Trimming / Adjustment
+>0533|Aircraft Systems Check / Verification Flight
+0540|Avionics / Electrical Checks
+>0542|Avionics
+>0543|Electrical
+0550|Unscheduled Checks / Inspections
+>0551|Hard Landing Inspection
+>0552|Overweight Landing Inspection
+>0553|Tail Scrape/Strike Inspection
+>0554|Rejected Take Off (RTO) / High Energy Stop
+>0555|Turbulence Inspection
+>0556|Reported Aircraft Overspeed, Mountain Wave
+0560|Unscheduled Checks / Inspections cont.
+>0561|Lightning Strike Inspection
+>0562|Bird Strike Inspection
+>0563|Flight Performance
+>0564|Airframe Vibration
+>0565|Inflight Engine Shutdowns
+>0566|Noise Investigation
+>0567|Multiple Engine Power Loss
+>0568|Hail Damage Inspection
+>0569|Fly Away Kit / Cargo Liner Repair Kit
+0590|Scheduled Checks
+>0591|A Check / PREMIUM PRODUCT CHECK
+>0592|B Check
+>0593|C/L Check
+>0594|D/H Check / ARMAR
+>0595|E/M Check
+>0597|Sampling
+>0598|Significant Structural Items Document (SSID)
+@07|LIFTING / SHORING
+0710|Jacking
+>0711|Jacking for Maintenance
+>0712|Jacking / Lifting Damaged Aircraft
+0720|Shoring
+>0721|Shoring for Maintenance
+>0722|Shoring Damaged Aircraft
+@08|LEVELING & TAXIING
+0810|Weighing
+>0811|Onboard Weight & Balance System
+>0812|Weighing
+0820|Leveling
+@09|TOWING & TAXIING
+0910|Towing / Install and Remove Gear Pins
+0920|Taxiing
+0930|Hand Signals
+@11|PLACARDS & MARKINGS
+1110|Color Schemes / Markings / Paint
+1120|Exterior Placards
+1130|Interior Placards
+@20|STANDARD PRACTICES
+>2001|Shop Practices
+>2002|Identification
+>2003|Investigation
+2010|Interior Cleaning
+>2011|Exterior Cleaning / Pitot Covers / Windshields
+>2012|Abrasive
+>2013|Ultrasonic
+>2014|Mechanical
+>2015|Corrosion Removal
+2020|Inspection / Check
+>2021|Wheel Well security checks, Volcanic Ash, Graffiti check, GVI
+>2022|Detailed / Dimensional
+>2023|Penetrant
+>2024|Magnetic
+>2025|Eddy Current
+>2026|X-Ray / Holographic
+>2027|Ultrasonic
+>2028|Records Part number/Serial Number searches, Security Checks, Toilet Shroud Security Tape, K9 Security Checks
+>2029|Boroscope (Engine Boroscope 7029)
+2030|Correction / Repair
+>2031|Welding / Brazing
+>2032|Machine / Reaming / Blending
+>2033|Stripping & Plating
+>2034|Fiberglass / Plastic / Honeycomb / Epoxy
+>2035|Plasma & Flame Spraying
+>2036|Bonding & Molding
+>2037|Heat Treating
+>2038|Surface Treating
+>2039|Machine Riveting & Flaring
+2040|Disassembly / Assembly
+>2041|Disassembly / Open
+>2042|Unit Removal
+>2043|Disconnect / Loosen
+>2044|Assembly / Close
+>2045|Unit Installation
+>2046|Reconnect / Tighten
+>2048|Install Test Equipment
+>2049|Install Support Equipment
+2050|Materials / Hardware
+>2051|Fasteners
+>2052|Cables
+>2053|Pulleys
+>2054|Tubing
+>2055|Hoses
+>2056|O-Rings
+>2057|Decals / Placards
+>2058|Wire / Wire Bundle
+2060|Servicing / Preserving
+>2061|Winterization / Freeze Prevention
+>2062|Preserving
+>2063|Depreserving
+>2064|Lubricating
+>2065|Fueling / Defueling
+>2066|Deicing / Anti-Icing
+>2067|A/C Extermination
+>2068|Storage
+2070|Testing
+>2071|Operational
+>2072|Functional
+>2073|System
+>2074|BITE
+>2075|Special
+>2076|Pressurize / Depressurize
+>2077|Engine Run Leak Check
+2080|Processes
+>2081|Fault Isolation
+>2082|Adjusting / Aligning / Calibrating
+>2083|Rigging
+>2084|Balancing
+2090|Test Equipment & Procedures
+@21|AIR CONDITIONING
+2110|Compression
+2120|Distribution
+>2121|Cabin/Crew Rest Area (CRA) Ducting / [Cabin Fresh & Recirculated Air Distribution Control and Monitoring-A350 Only]
+>2122|Cargo Ducting / [Cockpit Air Distribution, Control and Monitoring-A350 Only]
+>2123|Trim Air Ducting
+>2124|Gasper / Individual Air System
+>2125|Recirculation System / Fans / Cabin Fresh Air
+>2126|Lavatory, Galley Vent System and Fan
+>2127|Avionics Compartment Ducting / Commercial equipment ventilation
+>2128|Ground Air Connection
+>2129|Distribution Leaks
+2130|Pressurization
+>2131|[Pressure Control and Monitoring A350 Only]
+>2132|Automatic Pressurization Control
+>2133|Manual Pressurization Control
+>2134|Outflow Valves
+>2135|Pressure Indicating / Warning
+>2136|Over Pressurization Relief Devices
+>2137|Pressure Leaks
+>2138|Emergency Air Supply
+2140|Heating
+>2141|Crew Rest Area Heating
+>2142|Cockpit Heating
+>2143|Fwd/Mid Cargo Heating
+>2144|Aft Cargo/Bulk Heating
+>2145|Cabin Floor / Supplemental Heating
+>2149|Door Heating
+2150|Cooling
+>2151|Pack Control, Valves, and Ducting / Air Generation Units AGU
+>2152|Pack Heat Exchangers / [Pack AGU-A350 only]
+>2153|Integrated Cooling System / Water Ejectors / [Packs (AGU) Control and Monitoring-A350 only]
+>2154|Pack Annunciation (Faults & Messages)
+>2155|Pack Indication
+>2156|Water Separation
+>2157|Ram Air / Intakes and System
+>2158|Air Cycle Machine (ACM)
+>2159|Equipment Cooling Control / Fans / Faults (Use 2533 for A350 Supplemental Cooling System)
+2160|Temperature Control / [Monitoring-A350 Only]
+>2161|Zone Temperature Control / [Monitoring-A350 Only]
+>2162|Trim Air Control and Faults
+>2163|Pack Temperature Control
+>2164|Insulation
+>2165|Temperature Indication / ACM Valve Indication
+2170|Cabin Air Quality / Moisture
+>2171|Ozone Filter / Catalytic Converter
+>2172|Smoke / Fume of Unknown Source
+>2173|Humidity Control
+>2174|Pax Cabin Moisture Control System / Dry Air Generation
+>2175|Pack Supply Air Cleaner System
+2180|Power Electronics Cooling System (PECS)
+>2181|Power Electronics Cooling System (PECS)
+@22|AUTO FLIGHT
+2210|Autopilot / Flight Director
+>2211|Auto Pilot / Flight Director System (AFDS) / Flight Control Computer (FCC)
+>2212|Pitch Channel
+>2213|Roll Channel
+>2214|Auto Flight / Mode Control Panel
+>2215|Linear Acceleration
+>2216|Controls & Engage Interlocks
+>2217|AutoLand successful / unsuccessful / CAT3 / LLM
+2220|Speed Attitude Correction
+>2221|Yaw Damper
+>2222|Automatic Stabilizer Trim
+>2224|Mach Trim
+2230|Auto Throttle / Thrust
+>2231|Auto Throttle Computer, Auto Thrust, Thrust Management Function (TMF)
+>2232|Auto Throttle Controls & Annunciation
+2240|Autopilot System Monitoring
+>2241|Maintenance Control Display Panel (MCDP)
+>2242|Performance & Failure Assessment Monitor (PAFAM)
+2250|Aerodynamic Load Alleviating (MD90 only)
+2260|Flight Augmentation System / Flight Envelope
+>2261|Flight Augmentation Computer (FAC)
+>2262|Engagement & Internal Monitoring
+2270|[Flight Management Systems-A350 Only]
+>2277|[Flight Management (FM) Electrical Interfaces-A350 Only]
+>2278|[Flight Management Computer-A350 Only]
+2280|Flight Management & Guidance System (Airbus only)
+>2281|Flight Control Unit (FCU) (Airbus Only)
+>2282|Multipurpose Control & Display Unit (MCDU) Airbus Only (Boeing use 3463)
+>2283|Flight Management & Guidance Computer (FMGC/FMGEC) (Airbus Only)
+>2284|Flight Plan / Data Base Loading (Airbus Only)
+>2285|[FCU and FGE Electrical Interfaces-A350 Only]
+@23|COMMUNICATIONS
+2310|Speech Communication
+>2311|High Frequency (HF)
+>2312|Very High Frequency (VHF)
+>2319|Airborne Public Telephone
+2320|Data Transmission / Automatic Calling
+>2321|Selcal System
+>2322|ARINC Communications & Reporting System (ACARS and Printer) (Printer Paper use 2518)
+>2323|Avionics communication routing
+>2324|Emergency Locator Transmitter
+>2325|Satellite Communications (SATCOM)
+>2327|Data Comm Management System (DCMS) CPDLC Boeing Only
+>2328|[Satellite Communications (SATCOM)-A350 Only]
+>2329|Wireless airport communication system
+2330|Passenger Address & Entertainment System Check and Software Loads
+>2331|Passenger Address and Chimes, PAPA (Passenger Address Priority Assy)
+>2332|Video (Overhead and Airshow)
+>2333|Passenger Entertainment (Audio)
+>2334|Advanced Cabin Entertainment Service System (ACESS)
+>2335|Cabin Intercommunication Data System (CIDS)
+>2336|Boarding Music, Safety Video and Prerecorded Announcements
+>2337|Personal Video Screen & Inseat Handset, System Faults and Resets
+2340|Interphone
+>2341|Maintenance and Ground Interphone (Remote Electronics Unit)
+>2342|Cabin Interphone
+>2343|Ground Crew Call and Horn
+2350|Audio Integration (Flight Deck Communications)
+>2351|Flight Interphone / Medical Communication System
+>2352|Audio Management / Integration
+>2353|Radio / Audio Selector Panel (DCAS Digitally Controlled Audio System)
+>2354|Hand Microphones
+>2355|Cabin and Cockpit Handsets / Cradle
+>2356|Headsets
+>2357|Cabin and Cockpit Speakers
+2360|Static Discharging
+>2361|Static Dischargers & Bases
+>2362|Bonding Jumpers / Straps / Wire
+>2363|Precipitation Static
+2370|Audio / Video Monitoring
+>2371|Voice Recorder
+>2372|Voice Recorder Control Panel
+>2375|Flight Deck Entry Video Surveillance Sys (FDEVSS)
+>2376|External video system
+2390|Data Bus System Communications
+>2391|ARINC 629 Multi Transmitter Data Bus
+>2392|Cardfiles ARINC 629 BUS interface
+>2393|Flight Deck Data Bus
+>2394|Onboard Local Area Network (OLAN)
+>2395|Wireless Local Area Network (GOGO)
+@24|ELECTRICAL POWER
+>2409|Primary Power Distribution System (ELMS)
+2410|Generator Drive
+>2411|Integrated Drive Generator (IDG), Constant Speed Drive (CSD), Variable Freq. Starter Generator (VFSG), Back Up Generator (BUG)
+>2412|Integrated Drive Generator / Constant Speed Drive Cooling
+>2413|Quick Attach Detach Ring
+>2414|IDG / CSD Filters
+>2415|Oil Temperature Indication
+>2416|Oil Press Indication
+>2417|Common Motor Start Controller System (787 Only, other fleets use 801X)
+>2418|APU starting (787 Only, other fleets use 494X)
+>2419|Leaks / IDG Oil Service
+2420|AC Generation
+>2421|Engine Generator
+>2422|Static Inverter / [AC Main Generation-A350 only]
+>2423|AC Generator & Bus Controls / Regulation EPCU (Electrical Power Control Unit), NBPT (No Break Power Transfer), PCDU (Power Conversion & Distribution Unit) / [AC Auxiliary Generation-A350 Only]
+>2424|APU Generator / [Electric-Ram Air Turbine (RAT)-A350 only]
+>2425|Indication
+>2426|Fault Sensing / Annunciation
+>2427|Emergency Generation / Air Driven Generator / HMG
+>2428|Auto Transformer Units
+>2429|Wiring Faults
+2430|DC Generation
+>2431|Electrical Brake Power Conversion System
+>2432|Battery Heating / Cooling
+>2433|Battery Chargers
+>2434|Transformer Rectifier (T/R)
+>2435|Indication / Fault Annunciation
+>2436|Main A/C Battery (APU Battery use 4946)
+>2437|Standby / Emergency Power
+>2438|Auto Transformer Rectifier Units
+>2439|Wiring Faults
+2440|External Power
+>2441|External Power Connector
+>2443|Control & Protection
+>2444|External Power Indication lights
+>2445|AC External Power
+>2446|DC External Power
+>2447|Wiring Faults
+2450|AC Electrical Load Distribution
+>2451|AC Power Distribution
+>2452|AC Bus Control / Protection (BPCU) / Galley / Electrical Service Subsystem
+>2453|Wiring Faults
+>2454|AC Circuit Breakers
+>2455|230 Volt AC power distribution
+>2457|Cockpit fixed frequency conversion
+>2458|PED power / USB seat connectors and Faults
+>2459|Cockpit additional electrical supply
+2460|DC Electrical Load Distribution
+>2461|DC Power Distribution
+>2462|DC Bus Control / Protection
+>2463|Wiring Faults
+>2464|DC Circuit Breakers
+>2465|DC emergency distribution
+>2467|Refueling on battery
+2470|Primary, Secondary, Remote Power Distribution System
+>2471|Remote Power Distribution Units / [Electrical Power Distribution Center (EPDC)-A350 only]
+>2472|Current Return Network
+>2474|[Cabin and Cargo Power Distribution-A350 Only]
+>2477|Electrical structure network (ESN)
+>2479|Circuit Breaker Indication And Control (CBIC) / C/B Monitoring Unit
+@25|EQUIPMENT & FURNISHINGS
+2510|Flight Compartment
+>2511|Flight Deck Seats / Belts
+>2512|Ceiling & Sidewall Lining
+>2513|Cockpit Floor Covering
+>2514|Cockpit Trim / Panels
+>2515|Forward Equipment Center
+>2516|Misc. Cockpit Equipment
+>2517|All A/C Documents / Forms / Charts
+>2518|Printer Paper
+>2519|Pilots Crew Rest Area
+2520|Passenger Compartment
+>2521|Tourist Class Passenger Seats / Belts / Traytables
+>2522|Ceiling / Wall Lining / Window Shades / Window
+>2523|Cabin Floor coverings
+>2524|Partitions / Curtains
+>2525|Attendant Seats / Belts
+>2526|Stowage Compartments / Closets
+>2527|Passenger Service units
+>2528|FC/WBC Passenger Seats / Belts / Traytables
+>2529|Premium Select Seats
+2530|Buffet / Galley
+>2531|Galley Structure, Doors and Latches / Cart Restraint Latches
+>2532|Misc. Equipment / Work tables / M2 Device / Flightpad insert
+>2533|Chillers / A350 Supplemental Cooling System
+>2534|Ovens
+>2535|Bun Warmers
+>2536|Coffee Makers / Hot Plates
+>2537|Upper Deck Cart Lift
+>2538|All Beverage, Meal, Trash and Service Carts
+2540|Lavatories
+>2541|Lavatory Modules (Includes Floors)
+>2542|Lavatory Counter / Basin / Sink Stoppers
+>2543|Cabinets / Soap and Towel Dispensers / Mirror
+>2544|Toilets (Seat, Trim and Shrouds)
+2550|Cargo Compartments (NOT for use on Lynx Aircraft. See ATA 50XX)
+>2551|Forward Cargo Lining
+>2552|Forward Cargo Equipment / Loading
+>2553|Mid/Aft Cargo Lining
+>2554|Mid/Aft Cargo Equipment / Loading
+>2555|Bulk Cargo Lining
+>2556|Bulk Cargo Equipment
+>2557|Main Deck Cargo Lining
+>2558|Main Deck Cargo Handling System
+>2559|Main Deck Cargo Restraining System
+2560|Emergency Equipment
+>2561|Escape Slides / Rafts
+>2562|Life Vests and Containers
+>2563|First Aid / Medical Kits / UPK / Security Kit
+>2564|Smoke Goggles
+>2565|Emergency Equipment (Flashlights, Axes, Megaphones, Survival Kits)
+>2566|Ropes & Descent Devices
+>2567|Protective Breathing Equipment (PBE)
+>2568|Rapid decompression safety system
+2570|Accessory Compartments
+>2571|Main / Avionics Equipment Center
+>2572|Center Accessory
+>2573|Cabin Accommodations / Wheelchair / Demo EQ / Bassinet / Seat Belt Extensions, Miscellaneous
+>2574|Flight Attendant Crew Rest
+>2575|Interior Stairways
+2580|Insulation
+>2581|Flight Compartment Insulation
+>2582|Passenger Compartment Insulation
+>2583|Galley Insulation
+>2584|Lavatory Insulation
+>2585|Cargo Compartment Insulation
+>2587|Accessory Compartment Insulation
+>2588|Noise masking system
+@26|FIRE PROTECTION
+2610|Detection
+>2611|Engine Fire Detection / FDCU (Engine Fire Detection Control Unit)
+>2612|Strut and Pylon Overheat / [Engine Fire and Overheat Detection-A350 only]
+>2613|APU Fire & Overheat / FDCU (APU Fire Detection Control Unit) / [FDCU (APU Fire Detection Control Unit)-A350 Only]
+>2614|Avionics Smoke
+>2615|Cargo Smoke / [Avionics Compartment Fire and Smoke Detection-A350 only]
+>2616|Duct / Leading Edge Overheat / [LDCC Fire and Smoke Detection-A350 only]
+>2617|Lavatory Smoke
+>2618|Wheel Well
+>2619|Cabin, Galley, Crew Rest Smoke / Overheat, SDCU
+2620|Extinguishing
+>2621|Engine Fire Bottles / Squib
+>2622|APU Fire Bottles / Squib
+>2623|Cargo Fire Bottles / Squib
+>2624|Lavatory
+>2625|Portable Fire Extinguishers / Mounts / Seals
+>2626|Discharge Indication
+>2627|Crew Rest
+2630|Explosion Suppression
+>2631|Flame Arrestor
+@27|FLIGHT CONTROLS
+>2704|FCS External (Non CDN/CCR) Interface
+>2705|FCS External Common Data Network Interface
+>2706|FCS External Common Computing Resource Interface
+2710|Aileron & Tab
+>2711|Aileron Control
+>2712|Aileron / Roll Trim
+>2713|Aileron Power Unit / PCU
+>2715|Aileron Position Indication
+>2716|Aileron Rigging
+2720|Rudder & Tab
+>2721|Rudder Control
+>2722|Rudder Trim & Artificial Feel
+>2723|Rudder Ratio / Travel Limiter
+>2724|Rudder PCU
+>2725|Rudder Position Indicating
+>2726|Rudder Rigging
+2730|Elevator & Tab
+>2731|Elevator Control
+>2732|Elevator Load Feel
+>2733|Elevator PCU
+>2735|Elevator Position Indicating
+>2736|Elevator Trim & Rigging
+2740|Horizontal Stabilizer
+>2741|Horizontal Stabilizer Control
+>2742|Horizontal Stabilizer Mechanical Control
+>2743|Horizontal Stabilizer Jackscrew
+>2744|Horizontal Stabilizer Position Indicating
+2750|Trailing Edge Flaps
+>2751|Trailing Edge Primary Control
+>2752|Trailing Edge Alternate Control
+>2753|Trailing Edge Load Relief / Limiting
+>2754|Trailing Edge Power Drives & Transmissions
+>2755|Trailing Edge Position Indicating
+>2756|Trailing Edge Torque Tubes & Cables
+>2757|Trailing Edge Rigging
+2760|Spoilers
+>2761|Speedbrake Control / Auto Speedbrake
+>2762|Spoiler PCU
+>2763|Spoiler Control / Auto Spoiler
+>2764|Lateral Control Mixer
+>2765|Spoiler Position Indicating
+>2766|Spoiler Rigging
+2770|Gust Locks & Dampers
+>2771|Aileron
+>2772|Rudder
+>2773|Elevator
+2780|Leading Edge Slats
+>2781|Leading Edge Slat Primary Control
+>2782|Leading Edge Slat Power Actuation
+>2783|Leading Edge Slat Alternate Control
+>2784|Automatic Extension (Auto Slat)
+>2785|Leading Edge Slat Position Indication
+>2786|Leading Edge Slat Rigging
+2790|Primary Flight Control Electronic Units PFCS
+>2791|Elevator Aileron Computer (ELAC) / Flight Control Primary Computer (FCPC) / Primary Flight Control Function (PFCF)
+>2792|Spoiler Elevator Computer (SEC) / Flight Control Secondary Computer (FCSC)
+>2793|Flight Control Data Concentrator (FCDC)
+>2794|Flap/Slat Electronic Unit (FSEU) / Slat Flap Control Computer (SFCC) / Flap Control Unit (FCU)
+>2795|Stabilizer Trim / Elevator Asymmetry Module (SAM)
+>2796|Stabilizer Trim / Rudder Ratio Module (SRM)
+>2797|Rudder Ratio Changer Module (RRCM)
+>2798|Spoiler Control Module (SCM)
+>2799|Power Supply Modules FCS Power
+@28|FUEL
+2810|Storage
+>2811|Fuel Tanks / Plates
+>2812|Fuel Vents
+>2813|Fuel Scavenging
+>2814|Outer to Inner Cell Transfer
+>2816|Fuel Contamination
+>2817|Fuel Sump
+>2819|Fuel Tank Leaks
+2820|Distribution
+>2821|Refuel / De-Fuel / Servicing / Valves, Fuel Caps / [Engine Feed Fuel Pump System-A350 Only]
+>2822|Main Fuel Supply / Pumps
+>2823|APU Fuel Supply / Pumps / [Crossfeed System-A350 Only]
+>2824|Crossfeed
+>2825|Manifold / Shroud Drains / FRTT (Fuel Return to Tank)
+>2826|Fuel Transfer
+>2828|Fuel Imbalance / Configuration
+>2829|Fuel Line Leaks (Engine use 7319)
+2830|Fuel Jettison
+>2831|Fuel Jettison Pumps
+>2832|Fuel Jettison Controls
+2840|Fuel Indicating
+>2841|Fuel Pressure Indication
+>2842|Fuel Quantity Indicating / SEM (Standard Electronic Module)
+>2843|Fuel Temperature Indication
+>2844|Fuel Tank Sticks
+>2845|Schedule
+>2846|Fuel Probes / Compensators / FQGS (Fuel Qty Gauging System)
+>2847|Fuel Tank Harnesses
+>2849|Fuel Densitometer
+2850|Fuel Management
+>2851|Electronic Fuel Distribution Management / [Fuel Quantity and Management System (FQMS)-A350 only]
+@29|HYDRAULIC POWER
+2910|Power
+>2911|Filtering / Differential Pressure Sensor / DPI / [Engine Driven Pump (Green)-A350 only]
+>2912|Engine Driven Pumps (EDP)
+>2913|Air Drive Pumps (ADP) / [Engine Driven Pump (Yellow)-A350 only]
+>2914|Auxiliary / Electric Pumps
+>2915|Valves / Firewall Shutoff
+>2916|Ground Servicing Components / Hand Pumps
+>2917|System / Accumulator
+>2918|Alternate / Reversible / Power Transfer Unit (PTU)
+>2919|Hydraulic Ram Air Turbine (RAT)
+2920|Distribution
+>2921|Lines / Fittings, B-nuts / O-Rings / Manifolds
+>2922|Reservoir / Reservoir Pressurization
+>2923|Fluid Contamination
+>2925|Hydraulic Cooling
+>2929|Leaks / Hydraulic Fluid Service and Bleed
+2930|Hydraulic Indication / Control
+>2931|Fluid Quantity
+>2932|Pressure
+>2933|Overheat / Temperature
+>2934|Hydraulic Control Unit / Controller
+@30|ICE & RAIN PROTECTION
+3010|Airfoils
+>3011|Wing Anti-Ice / Overwing Heaters
+>3012|Stabilizer
+>3013|Strake
+>3014|Control / Indication
+3020|Air Intakes
+>3021|Engine Inlet Valves / Ducts - Anti Ice
+>3022|Engine Drain
+>3023|Cabin Air Compressor Inlet Ice Protection
+3030|Air Sensing Device Heat
+>3031|Pitot Probe Heat
+>3032|Static Port Heat
+>3033|Total Air Temperature Probe
+>3034|Angle of Attack Heat
+>3035|Engine Probe (PT2, TT2, etc.)
+>3036|Control / Indication
+3040|Windows, Windshields & Doors
+>3041|Windshield Anti-Ice / Anti-Fog
+>3042|Rain Repellant
+>3043|Windshield Wiper
+>3044|Doors / Viewport Heat
+>3045|Landscape Camera Window Heat
+>3047|Windshield Washer System
+3050|Antennas & Radomes
+>3051|VHF Antenna
+3070|Water / Waste
+>3071|Water Service Panel
+>3072|Drain Mast Heater
+>3073|Potable Water Line Heater
+>3074|Waste Water Line Heater
+3080|Detection
+>3081|Ice Detector
+@31|INDICATING / RECORDING / CENTRAL COMPUTER-DISPLAY SYSTEMS
+3110|Panels
+>3111|Captains
+>3112|First Officers
+>3113|Center
+>3114|Overhead
+>3115|Pedestal / Consoles / Sidewall / Observer
+>3116|Cabin Attendants
+>3117|Miscellaneous Electrical & Service
+>3118|VE Panels
+>3119|Integrated control panels (ICP)
+3120|Independent Instruments
+>3121|Clocks
+>3122|Inclinometer
+>3123|Aircraft Leveling Equipment
+3130|Recorders
+>3131|Flight Data Recorder System
+>3132|Centralized Fault Display System (CFDS)
+>3133|Fault Isolation Panels
+>3135|Aircraft Condition Monitoring System (ACMS) (QAR) (Optical Disk DAR) (DMU) (FCMCIP) (PCMCIA) (FOQA) (FDAMS) (FDIMU) (OQAR) (ACMF) (MiniQAR)
+>3136|Data Load and Record System
+3140|Central Computers
+>3141|Airplane Information Management System (AIMS) / (Data Concentrator Unit), VIA (Versatile Integrated Avionics)
+3150|Central Warning Systems
+>3151|Caution & Warning Systems, Modular Avionic Warning & Electronic Assembly (MAWEA), Warning Electronics Unit (WEU), Flight Warning Computer (FWC)
+>3152|Visual Warning
+>3153|Aural Warning
+>3154|System Data Acquisition Concentrator (SDAC)
+3160|Central Display Systems
+>3161|Integrated Display System (IDS)
+>3162|Electronic Flight Instrument System (EFIS) / Electronic Instrument System (EIS)
+>3163|Engine Indicating & Crew Alert System (EICAS) / Electronic Centralized Aircraft Monitoring (ECAM)
+>3164|Display Units (DU) / Cathode Ray Tube (CRT) (HUD use 3435)
+>3165|Instrument Switching (Display & Sources) EFIS Control Panel / Source Input Select Panel
+>3166|Display Management Computer (DMC)
+@32|LANDING GEAR
+3210|Main / Wing Gear
+>3211|Main Gear Strut / Servicing
+>3212|Trucks & Axles / Tow Lug / Spray Deflectors / Shimmy Damper
+>3215|Links / Braces / Conduits
+3220|Nose Gear
+>3221|Nose Gear Strut / Servicing
+>3222|Axles / Spray Deflectors / Shimmy Damper
+>3225|Links / Braces / Conduits
+3230|Extension & Retraction
+>3231|Primary Control
+>3232|Alternate Control / Operation
+>3233|Main / Wing Gear / Door Operation
+>3234|Nose Gear / Door Operation
+>3235|Body / Centerline Gear / Door Operation
+>3236|Truck Positioner
+3240|Wheels & Brakes
+>3241|Tires
+>3242|Normal Brakes / Accumulator / Leaking Brakes / Chattering / Damaged
+>3243|Brake Pressure & Temperature Indication / Tire TPIS
+>3244|Brake WTL
+>3245|Alternate / Emergency / Spin Brakes
+>3246|Anti-Skid / (Brake Control Unit)
+>3247|Opposite Wheel Deferral
+>3248|Auto Brakes
+>3249|Parking Brakes
+3250|Steering
+>3251|Nose Gear
+>3252|Body Gear
+>3253|Main Gear
+3260|Position & Warning
+>3261|Main Gear / Door / Fault
+>3262|Nose Gear / Door / Fault
+>3263|Body / Center Gear / Door / Fault
+>3264|Air / Ground Sensing
+>3265|Proximity Switches & Sensors
+>3266|Proximity Switch Electronic Unit (PSEU) / Landing Gear Control Interface Unit (LGCIU) / PSCU
+3270|Supplementary Gear
+>3271|Tail Skid Control / Indication
+>3272|Tail Skid Actuator
+>3273|Tail Skid Assembly
+>3274|Tail Strike Protection System (TSP)
+3280|Body / Centerline Gear
+>3281|Center / Strut / Servicing
+>3282|CMLG Trucks & Axles / Tow Lug
+>3285|Links / Braces
+>3299|(PMDL)
+@33|LIGHTS
+3310|Flight Compartment
+>3311|Panel Lighting
+>3312|All Crew Rest Lighting
+>3315|Cockpit Master Dim & Test
+>3316|Lighted Push Button Switches
+>3317|Integral / Background Lighting
+>3318|Flood / Map / Overhead / Grimes Lights
+>3319|Lighting Control / Dimming / Rheostats
+3320|Passenger Compartment
+>3321|Cabin Illumination
+>3322|Passenger Signs
+>3323|Passenger Reading Lights
+>3324|Attendant Call / Annunciator
+>3325|Entry Door Area / Flight Attendant Lights
+>3326|All Lavatory Lights
+>3327|Galley / Closet
+>3328|Cabin Night Lights
+>3329|Flight Attendant Cabin Lighting Control Panel
+3330|Cargo Compartment & Service Lights
+>3331|Internal Cargo Compartment Lights
+>3332|Wheel Well / External Loading Lights
+>3333|Electrical Compartment / Empennage Compartment Lights
+3340|Exterior Lights
+>3341|Landing, Runway Turn-Off & Taxi
+>3342|Upper and Lower Anti-Collision Lights, Strobes
+>3343|Navigation / Position / Wing Tip
+>3344|Logo
+>3345|Wing / Engine Illumination
+>3346|Taxi camera lights
+>3347|ELCO Lights
+3350|Emergency Lights
+>3351|Interior Lights & Signs
+>3352|Escape Path Lighting
+>3353|External Slide Illumination Lights
+>3354|Exterior Emergency Lights
+>3355|Batteries / Power Packs
+@34|NAVIGATION
+3410|Flight Environment Data
+>3411|Pitot & Static / [Sensors, power Supply and Switching-A350 Only]
+>3412|Air Temperature / Total Air Temperature (TAT) & Thrust Limit
+>3413|Vertical Speed
+>3414|Airspeed
+>3415|Overspeed Warning
+>3416|Altimeter / Standby Altimeter & Altitude Alert
+>3417|Air Data Computer / Air Data System
+>3418|Stall Warning
+>3419|Speed Command
+3420|Attitude & Direction
+>3421|Attitude Heading Inertial Reference Unit / Vertical Gyro
+>3422|Directional Gyro Compass
+>3423|Standby Magnetic Compass
+>3424|Standby Attitude / Attitude Reference System, ISIS (Integrated Standby Instrument System)
+>3425|Flight Director (Airbus use 2283)
+>3426|Instrument Comparator & Warning
+3430|Landing & Taxi Aids
+>3431|Instrument Landing system (ILS) / Glideslope, MMR (Multimode Receiver)
+>3433|Microwave Landing System (MLS)
+>3434|Marker Beacon
+>3435|Heads Up Guidance (HUG)
+>3436|Windshear Detection / Predictive
+>3437|Radio Altimeter
+>3438|Enhanced Vision
+>3439|Onboard airport navigation system (OANS)
+3440|Independent Position Determining
+>3441|Inertial Navigation System (INS) / Inertial Reference System (IRS) / Air Data Inertial Reference Unit (ADIRU)
+>3442|Weather Radar
+>3443|Integrated Surveillance System
+>3444|Ground Proximity Warning System (GPWS)
+>3445|Traffic Collision Avoidance System (TCAS)
+3450|Dependent Position Determining
+>3451|Distance Measuring Equipment (DME)
+>3452|ATC Transponder
+>3455|VHF Omni Range (VOR)
+>3456|Automatic Direction Finder (ADF)
+>3457|Global Positioning System (GPS)
+3460|Flight Management Computing
+>3461|Flight Management System / Function (FMS) / (FMF)
+>3462|Performance Management Systems (PMS)
+>3463|Multipurpose Control Display Unit (MCDU)
+>3464|FMS / Nav Data Loading
+3470|[Aircraft Surveillance Systems (Weather Radar)-A350 Only]
+>3471|[Aircraft Environmental Surveillance System-A350 Only]
+@35|OXYGEN
+3510|Crew Oxygen
+>3511|Crew Oxygen Bottle
+>3512|Controls & Valves
+>3513|Crew Oxygen Masks / Mask Microphones
+>3514|Crew oxygen Pressure Indication
+>3519|Crew Oxygen Leaks / Servicing
+3520|Passenger
+>3521|Oxygen Storage / Oxygen Generators
+>3522|Controls & Valves
+>3523|Distribution
+>3524|Indication
+>3529|Leaks / Service
+3530|Portable
+>3531|Crew
+>3532|Passenger Portable Oxygen / Used
+@36|PNEUMATIC
+3610|Engine Supply
+>3611|Ducting / [Engine Bleed Air Supply System-A350 only]
+>3612|Pressure / Flow Control (Valves, Controls, Sensors, PRV) / [APU Bleed Air Supply and Cross Bleed systems-A350 only]
+>3613|Low Pressure Supply Control (Valves, Controls, Sensors)
+>3614|High Pressure Supply Control (Valves, Controls, Sensors HPSOV)
+>3615|Temperature Control (Precooler, Valves, Sensors FAMV)
+>3616|Isolation / Cross Bleed Valves
+>3617|Ground compressed air supply system
+>3618|Environment protection
+>3619|Pneumatic Leaks
+3620|Indicating / Sensing
+>3621|Pressure
+>3622|Temperature / [Leak Detection-A350 Only]
+>3623|Warning / PODS (Pneumatic Overheat Detection System)
+>3624|BITE Module
+>3625|Bleed Air Monitoring System (i.e. BMC)
+>3626|Air Supply Flow Indication
+3630|APU Supply
+>3631|Ducting
+>3632|Shut-Off Valves / Isolation Valves
+>3633|Controls / Sensors
+>3639|APU Pneumatic Leaks
+3640|Pneumatic Form
+@38|WATER / WASTE
+3810|Potable Water
+>3811|Pot. water Storage Tank / Sterilization / Sampling
+>3812|Distribution (Lines / Valves / Faucets)
+>3813|Indication
+>3814|Potable Water Heaters
+>3815|Servicing
+>3819|Potable Water Leaks
+3830|Waste System
+>3831|Toilet Flushing / Vacuum / LCM (Logic Control Module)
+>3832|Servicing / Servicing System
+>3833|Drain Systems - Toilets / FOD
+>3834|Drain System - Galley & Sinks / Clogs
+>3835|Waste Tank Indication
+>3836|Waste Tanks
+>3839|Waste System Leaks / Overflow / Overservicing
+3840|Air Supply
+>3841|Potable Water Pressurization / Compressor
+@42|COMMON CORE SYSTEMS
+4220|Core System
+>4221|Common Computing Systems
+4230|Network
+>4231|Network Components
+4210|Shared Avionics Resources
+>4211|CPIOM (Core Processing Input/Output modules)
+4240|Data Concentrators
+>4241|CCS Data Concentrators
+>4242|Main Engine Data Concentrator System
+@44|CABIN SYSTEMS
+4410|Cabin Core System
+>4411|Cabin Services System / [Cabin Intercommunication Data System (CIDS)-A350 Only]
+>4412|Passenger Address system
+>4413|Passenger Service System (PSS)
+>4414|Cabin Interphone System (CIS)
+4420|Inflight Entertainment System (A220 and A350 Only)
+>4421|Passenger Entertainment System
+>4422|PC Power System
+>4423|Passenger Entertainment System (PES) - Video
+>4424|Passenger Entertainment System (PES) - Audio
+4430|External Communication System
+>4431|Telephone System
+>4435|Broadband Communication
+4440|Cabin Mass Memory System
+4450|Cabin Monitoring System
+>4451|Video Surveillance System
+>4452|Cockpit door surveillance system (CDSS)
+4460|Miscellaneous Cabin System
+@45|CENTRAL MAINTENANCE SYSTEM
+4510|Health Management
+>4511|Central Maintenance Computing Function
+>4512|Airplane Condition Monitoring Function
+4520|CMS - Airframe Systems
+>4521|Aircraft condition monitoring system (ACMS)
+4540|Central Maintenance
+>4541|Computer
+>4542|Display
+>4543|Central Maintenance Printer (Printer Paper use 2518)
+>4546|Data loading and configuration system (DLCS)
+4550|CMS - Structures
+4570|Bag
+@46|INFORMATION SYSTEMS
+4610|Airplane General Information Systems
+>4611|Crew Information System / Electronic Flight Bag
+>4612|On Board Network Sys. (ONS) (Boeing) / Gatelink Wi-Fi (Airbus) / Inform.cab.
+>4613|RFID Tag Installation
+>4614|Electronic Log Book
+>4615|Avionics gateway
+>4616|Core Modules
+4620|Flight Deck Information System / Air Traffic Info. Mgt. System (ATIMS)
+>4621|Maintenance operation peripherals / Cabin Infor net sys (CPDLC Airbus Only)
+4630|Maintenance Information System
+>4631|Information Management Systems
+>4635|Onboard information system (OIS) - Maintenance application
+>4636|Maintenance operation peripherals
+4640|Passenger Cabin Information System
+>4641|Cabin Information network system
+>4643|Cabin Crew operation system
+4650|Miscellaneous Cabin Information systems
+4690|Onboard Loadable Software Configuration Control
+@47|INERT GAS SYSTEM
+4710|Generation / Storage
+>4711|NGS Installation
+>4712|Air Intake
+>4713|Air Compression
+>4714|Air Conditioning
+>4715|Air Filtration
+>4716|Air Separation
+4720|Distribution
+>4721|Nitrogen Enriched Air Distribution
+>4722|Backflow Prevention
+4730|Control
+>4731|Software
+>4732|Control Valves
+4740|Sensing
+>4741|Nitrogen System Degraded / Faults
+>4742|Oxygen
+>4743|Pressure
+>4744|Temperature
+@49|AIRBORNE AUXILIARY POWER
+>4901|APU Change
+>4902|Inflight Start Performance Check / Cold Soak Start
+4910|Power Plant
+>4911|Cowling
+>4912|Mounts
+>4913|Fire Seals / Firewalls
+>4915|Wire Harness
+>4916|Air Intake / Doors / Inlet FOD
+>4917|Drains & Vents
+4920|Engine
+>4921|Load Compressor
+>4922|Gearbox
+>4923|Compressor Section
+>4924|Combustion Section
+>4925|Turbine Section
+>4926|Accessory Drives
+4930|Fuel Control
+>4931|Distribution
+>4932|Control
+>4933|Indication
+>4939|Fuel Leaks
+4940|Ignition / Starting
+>4941|Ignition
+>4942|[Starting / Generation-A350 Only]
+>4944|Starting
+>4945|Hung / Hot Starts
+>4946|APU Battery (Charger use 2433)
+4950|Air
+>4951|Inlet Anti-Icing
+>4952|Cooling Air
+>4953|Bleed Control
+>4954|Load Compressor Control
+4960|Controls
+>4961|Control / Auto Shutdown / Faults
+>4962|Emergency Shutdown
+>4963|Electronic Control Unit, Data Memory Module, ECU Monitor
+4970|Indicating
+>4971|Speed
+>4972|Exhaust Gas Temperature (EGT)
+>4973|Analyzers
+4980|Exhaust
+>4981|Nozzle / Ducting
+4990|Oil
+>4991|Storage / Tank Assembly
+>4992|Distribution / Filter
+>4993|Indication
+>4994|Generator Cooling Oil
+>4997|Oil Cooler
+>4998|Oil Servicing
+>4999|Oil Leaks / Consumption
+@50|CARGO AND ACCESSORY COMPARTMENT - A350 / B737-MAX ONLY
+5010|Cargo Compartments - A350 / B737-Max Only
+>5018|[Lower Deck Cargo Compartment Drainage-A350 Only]
+5020|Cargo Compartments - Restraints - A350 / B737-Max Only
+@52|DOORS
+5210|Passenger / Galley
+>5211|Passenger Door Leaks / Seal
+>5212|Latch / Handle / Girt Bar Mechanisms
+>5213|Insulation / Lining / Window Shade / Bustle
+>5214|Structure
+>5215|Door Assist / Servicing / EPAS
+5220|Emergency Exit
+>5221|Overwing Exits
+>5222|Emergency Exit Doors
+5230|Cargo
+>5231|Forward
+>5232|Mid
+>5233|Aft
+>5234|Bulk
+>5235|Main Deck
+>5236|Nose
+>5237|Cargo Door Control Panel
+>5238|Cargo Door Hydraulic Actuator
+>5239|Cargo Door Sealing / Leaks
+5240|Service
+>5242|Electrical / Electronic
+>5243|Center Accessory
+>5244|Aft Accessory
+>5245|Air Conditioning
+>5246|Empennage Access
+>5247|APU Access Doors
+>5248|Air Driven Generator (ADG), Ram Air Turbine (RAT)
+>5249|Lavatory / Potable Water Service
+5250|Fixed Interior
+>5251|Flight Compartment / Security / Access System
+>5252|Lavatory
+>5253|Lower Galley Accessory
+>5255|Avionics
+>5256|Crew Rest Door / Hatch
+5260|Entrance Stair
+>5261|Integral
+>5262|Ventral Air Stairs
+5270|Door Warning / Monitoring
+>5271|Passenger Door and Slide Warning / ASPSU
+>5272|Cargo Door Warning
+>5273|Aft Air Stair Warning
+>5274|Emergency Exit Door Warning
+>5275|Service Door Warning
+5280|Landing Gear
+>5281|Main Gear Door
+>5282|Center Gear Door
+>5283|Nose Gear Door
+@53|FUSELAGE
+5310|Main Frame
+>5311|Frames / Formers
+>5312|Bulkheads
+>5313|Intercostals / Sheer Clips
+>5314|Longerons / Stringers
+>5315|Keels
+>5316|Opening Frames / Seal Depressors
+5320|Auxiliary Structure
+>5321|Flight Deck / Crew Rest Compartment Floor Structure / Panels
+>5322|Passenger Compartment Floor Structure / Panels
+>5323|Buffet / Galley Compartment Floor Structure / Panels
+>5324|Lavatory Floor Structure / Panels
+>5325|Cargo Compartment Floor Structure / Panels
+>5326|Accessory Compartment Floor Structure / Panels
+>5327|Internal Mounting Structures
+5330|Plates / Skin
+>5331|Skin
+>5332|Doublers
+>5333|Access Covers
+5340|Attach Fittings
+>5341|Wing
+>5342|Stabilizer
+>5343|Landing Gear
+>5344|Bulkhead / Stringer
+>5345|Door Hinges / Tracks
+>5346|Seat / Galley Tracks
+>5347|Cargo Tracks
+>5348|Pylon
+5350|Aerodynamic Fairings
+>5351|Radome
+>5352|Wing / Body
+>5353|Tailcone
+>5354|Stabilizer
+>5355|Strake
+@54|NACELLES / PYLONS
+5410|Main Frame
+>5411|Frames
+>5412|Bulkheads / Firewalls
+>5413|Longerons / Stringers
+>5414|Spars
+>5415|Keels
+>5416|Opening Frames
+5420|Airplane Structure
+>5421|Leading Edge
+>5422|Trailing Edge
+5430|Plates / Skin
+>5431|Skin
+>5432|Doublers
+>5433|Access Covers and Pylon Doors / Latches
+>5434|Blowout Panel
+5440|Attach Fittings
+>5441|Wing / Fuselage
+>5442|Powerplant
+>5443|Thrust Reverser
+5450|Fillets / Fairings / Seals
+>5451|Wing / Fuselage
+>5452|Powerplant
+>5456|Pylon Seals
+@55|STABILIZERS
+5510|Horizontal Stabilizers
+>5511|Spars / Ribs
+>5512|Auxiliary Structure
+>5513|Plates / Skin
+>5514|Fairings / Tip Fairing / Seals
+>5515|Access Covers
+>5516|B. L. O Splice
+>5517|Main Torque Box
+>5518|Forward Torque Box
+5520|Elevators
+>5521|Spars / Ribs
+>5522|Auxiliary Structure
+>5523|Plates / Skin
+>5524|Fairings
+>5525|Elevator Tab
+>5526|Balance Devices
+5530|Vertical Stabilizers
+>5531|Spars / Ribs
+>5532|Auxiliary Structure
+>5533|Plates / Skin
+>5534|Fairings / Tip Fairing / Seals
+>5535|Access Covers
+>5537|Main Torque Box
+>5538|Forward Torque Box
+5540|Rudder
+>5541|Spars / Ribs
+>5542|Auxiliary Structure
+>5543|Plates / Skin
+>5544|Fairings
+>5545|Rudder Tab
+>5546|Balance Devices
+5550|Attach Fittings
+>5551|Horizontal Stabilizer
+>5552|Elevator & Tab
+>5553|Vertical Stabilizer
+>5554|Rudder & Tab
+@56|WINDOWS
+5610|Flight Compartment
+>5611|Fixed (Cleaning Use 2011)
+>5612|Sliding
+>5619|Leaks / Seals
+5620|Passenger Compartment
+>5621|Cabin Windows (Use 2522 for Shades and Inner Window)
+>5629|Cabin Window Leaks
+5630|Door Mounted
+>5631|Windows (Use 5213 for Shades)
+>5639|Door Window Leaks
+5640|Inspection / Observation
+>5641|Wheel Well Viewing
+>5642|Land Camera Window
+@57|WINGS
+5710|Center Wing
+>5711|Front Spar
+>5712|Ribs / Stringers / Bulkheads
+>5713|Rear Spar
+>5714|Attach Fittings
+>5715|Floor Beams
+>5716|Center Wing Box
+>5717|Access Covers
+>5718|Vapor Barriers
+5720|Outer Wing
+>5721|Front Spar / Leading Edge
+>5722|Rear Spar / Trailing Edge
+>5723|Ribs / Stringers / Bulkheads
+>5724|Upper Surface
+>5725|Lower Surface
+>5726|Attach Fittings
+>5727|Access Covers
+>5728|Fueling / Defueling Panel
+5730|Wing Tip
+>5731|Tip Assembly
+>5732|Winglet
+>5733|Access Covers
+>5734|Attach Fittings
+5740|Leading Edge & Leading Edge Devices
+>5742|Leading Edge Flaps / Slats Assembly
+>5743|Attach Fittings
+>5744|Fences / Vortilon
+5750|Trailing Edge & Trailing Edge Devices
+>5751|Inboard Flaps Assembly
+>5752|Outboard Flaps Assembly
+>5753|Attach Fittings / Carriages
+>5754|Fairings and Seals
+5760|Ailerons / Flaperons
+>5761|Inboard Ailerons and Seals
+>5762|Outboard Aileron and Seals
+>5763|Balance Devices
+>5764|Attach Fittings
+5770|Spoilers
+>5771|Ground
+>5772|Flight
+>5773|Attach Fittings
+5780|MISC
+>5781|Hinged Panel
+@70|STANDARD PRACTICES - ENGINE
+>7001|Shop Practices
+>7002|Identification
+>7003|Investigation
+7010|Cleaning
+>7011|Chemical / Engine Wash
+>7012|Abrasive
+>7013|Ultrasonic
+>7014|Mechanical
+>7015|Corrosion Removal
+7020|Inspection / Check
+>7021|Visual
+>7022|Detailed / Dimensional
+>7023|Penetrant
+>7024|Magnetic
+>7025|Eddy Current
+>7026|X-Ray / Holographic
+>7027|Ultrasonic
+>7028|Specific / Special
+>7029|Boroscope / Plugs
+7030|Correction / Repair
+>7031|Welding / Brazing
+>7032|Machine / Reaming / Blending
+>7033|Stripping & Plating
+>7034|Fiberglass / Plastic / Honeycomb / Epoxy
+>7035|Plasma & Flame Spraying
+>7036|Bonding & Molding
+>7037|Heat Treating
+>7038|Surface Treating
+>7039|Machine Riveting & Flaring
+7040|Disassembly / Assembly
+>7041|Disassembly / Open
+>7042|Unit Removal
+>7043|Disconnect / Loosen
+>7044|Assembly / Close
+>7045|Unit Installation
+>7046|Reconnect / Tighten
+>7047|Install Test Equipment
+>7048|Install Support Equipment
+7050|Materials / Hardware
+>7051|Fasteners
+>7052|Cables
+>7053|Pulleys
+>7054|Tubing
+>7055|Hoses
+>7056|O-Rings
+>7057|Decals / Placards
+>7058|Clamps
+>7059|Brackets
+@71|POWER PLANT
+>7101|Engine Change
+>7102|Engine Intermix
+7110|Cowling
+>7111|Nose
+>7112|Fan
+>7113|Side / Core
+>7114|Fairings
+>7115|Hold-Open Devices
+>7116|Open & Close Mechanism
+>7117|Slot Seals
+7120|Mounts
+>7121|Forward
+>7122|Vibration Isolators
+>7123|Aft
+7130|Firewall / Fireseals
+>7131|Seals & Shields
+7140|Attach Fittings
+>7141|Fittings
+7150|Electrical Harness
+>7151|Fan Zone
+>7152|Core Zone
+>7153|Firewall Disconnect
+7160|Air Intakes
+>7161|Cooling Scoop / Ducts
+>7162|Intake Adapter
+7170|Drains
+>7171|Fuel
+>7172|Vents
+>7173|Hydraulic
+>7174|Oil
+7180|Performance
+>7181|Stalls / Surge
+>7182|Flame Out
+>7183|Felt Vibration (Indication use 7731)
+>7184|Foreign Object Damage (FOD)
+>7185|Engine Acceleration / Overspeed
+@72|ENGINE
+7220|Air Inlet
+>7221|Hub & Blades
+>7222|Bearings & Supports
+>7223|Case & Frames
+>7224|Balance
+>7225|Nose Cone
+7230|Compressor Section
+>7231|Cases & Frames
+>7232|Low Press Stator
+>7233|Low Press Rotor
+>7234|Bearings & Supports
+>7235|High Press Stator
+>7236|High Press Rotor
+7240|Combustion Section
+>7241|Cases
+>7242|Chamber
+>7243|Bearings & Supports
+7250|Turbine Section
+>7251|Nozzle Guide Vanes
+>7252|IP / High Press Rotor
+>7253|IP / High Press Stator
+>7254|Low Press Rotor
+>7255|Low Press Stator
+>7256|Cases & Frames / Turbine non-modular
+>7257|Bearings & Supports
+>7258|High Press Shaft
+>7259|Low Press Shaft
+7260|Accessory Drives
+>7261|Main Gearbox
+>7262|Angle / Transfer Gearbox
+>7263|Shafts
+>7264|Carbon Seals
+>7269|Leaks
+7270|Bypass Section
+>7271|Fan Outlet Guide Vanes
+7280|Monitoring
+>7281|In-Flight / White Line
+>7282|Engine Condition (ENCON)
+>7283|MAX Thrust Takeoff (MD88 Only)
+>7284|Full Thrust Takeoff
+@73|ENGINE FUEL / CONTROL
+7310|Distribution
+>7311|Distribution Lines
+>7312|Valves / Fuel Nozzles
+>7313|Heat
+>7314|Filters
+>7315|Pumps
+>7319|Engine Fuel Leaks
+7320|Controlling
+>7321|Fuel Control Unit (FCU) / Fuel Metering Unit (FMU) / Main Engine Control (MEC)
+>7322|Electronic Engine Control (EEC) / Electronic Control Unit (ECU)
+>7323|Electronic Engine Control Interface / Monitoring / PIMU, IOP (Independent Overspeed Protection)
+>7325|Electronic Engine Control Power Source / Permanent Magnet Alternator (PMA)
+>7326|Engine Control Inputs
+>7327|Condition Actuator
+>7328|Data Entry Plug
+7330|Indication
+>7331|Engine Fuel Flow
+>7332|Engine Fuel Temp
+>7333|Engine Fuel Pressure
+>7334|Filter Pressure Differential
+@74|IGNITION
+7410|Electrical Power Supply
+>7411|Exciter
+7420|Distribution
+>7421|Igniter Harness
+>7422|Igniter Plug
+7430|Switching
+>7431|Control and Faults
+@75|AIR
+7510|Engine Anti-Icing
+>7511|Valves
+>7512|Engine Mounted Ducting
+7520|Accessory Cooling
+>7521|Distribution
+>7522|Nacelle / Compartment Cooling
+>7523|External Accessories Cooling / EEC Cooling System [B737-8 Only] / Modulated Turbine Cooling (MTC) System [B737-8 Only]
+>7524|Turbine Case Cooling System (TCCS) / Active Clearance Control System (ACCS) / High Pressure Turbine Active Clearance Control (HPTACC) Valves [B737-8 Only]
+>7525|Turbine Vane & Blade Cooling Air System (TVBCA) / Rotor Active Clearance Control (RACC)
+>7526|Compressor Clearance Control / Thrust Balance Vent System
+7530|Compressor Control
+>7531|Stator Vane Control
+>7532|Booster Bleed Valve Control
+7540|Indicating
+>7541|Nacelle Temperature
+>7542|Anti-Ice
+@76|ENGINE CONTROL
+7610|Power Control
+>7611|Thrust Lever System
+>7612|Fuel Control Shut-Off
+7620|Emergency Shut Down
+>7621|Control
+7630|Engine Synchronization
+>7631|Actuator
+>7632|Control
+@77|ENGINE INDICATING
+7710|Power
+>7711|Engine Pressure Ratio (EPR)
+>7712|N1 Speed
+>7713|N2 Speed
+>7714|Standby Engine Indicator
+>7715|Engine Failure Detection
+>7716|N3 speed
+7720|Exhaust Gas Temperature (EGT)
+>7721|Indicator
+>7722|Probe
+>7724|Harness / Wiring / Junction Box
+7730|Analyzers
+>7731|Vibration Indication Monitoring (Felt Engine Vibration use 7183)
+7740|Engine Displays
+>7741|Engine Indicating Display System (EIDS, 717- EAD)
+@78|EXHAUST
+7810|Collector / Nozzle
+>7811|Tail Pipe / Cone
+>7812|Plug
+7820|Noise Suppression
+7830|Thrust Reverser
+>7831|Thrust Reverser Structure / Blocker Doors / Cascade Vanes / Seals and Thrust Reverser Change
+>7832|Actuation / Cables / Leaks
+>7833|Control / Fail to Deploy or Stow
+>7834|Indication and Messages
+>7835|Drive Unit / Drive Cables and Transmissions / Lock Actuators
+7840|Supplemental Air
+@79|OIL
+7910|Storage
+>7911|Oil Tank Assembly
+>7919|Engine Oil Servicing
+7920|Distribution
+>7921|Plumbing / Fittings / O-rings
+>7922|Fuel / Oil Cooler
+>7923|Filters / Strainers / Filter Relief Valve
+>7924|Air / Oil Heat Exchanger & Valve
+>7925|Lubrication / Scavenge Pump
+>7926|Pressure Control
+>7927|Scavenge Valve
+>7928|Chip Detectors
+>7929|Leaks / Consumption / HOC
+7930|Indicating
+>7931|Oil Quantity
+>7932|Oil Pressure
+>7933|Oil Temperature / Oil Temperature Decal
+>7934|Oil Filter Bypass / Clogging / DPI
+>7935|Low Oil Pressure
+@80|STARTING
+8010|Cranking
+>8011|Starter
+>8012|Start Valve
+>8013|Starter Control
+>8014|Indicating
+>8015|Ducting
+>8019|Oil Servicing (Starter)
+8020|Performance
+>8021|Hung / Slow Start
+>8022|Hot Start
+@91|CHARTS
+9110|Control Cables
+9120|Flex Hoses
+9130|Tubing
+9140|Conduit & Wiring
+>9141|Junction Box Locations
+>9142|Disconnect Plugs
+>9143|Spare Wiring
+`;
+
+/* ---------- parse ---------- */
+const CHAPTERS = [];
+const ITEMS = [];
+(function parse(){
+  let ch = null;
+  for (const raw of RAW.split("\n")){
+    const line = raw.trim();
+    if (!line) continue;
+    if (line[0] === "@"){
+      const [num, name] = line.slice(1).split("|");
+      ch = { num, name, count: 0 };
+      CHAPTERS.push(ch);
+      continue;
+    }
+    const head = line[0] !== ">";
+    const [code, title] = (head ? line : line.slice(1)).split("|");
+    const it = {
+      code, title, head,
+      ch: ch.num, chName: ch.name,
+      hay: (code + " " + title + " " + ch.num + " " + ch.name).toLowerCase()
+    };
+    ITEMS.push(it);
+    ch.count++;
+  }
+})();
+
+/* ---------- elements ---------- */
+const q = document.getElementById("q");
+const out = document.getElementById("out");
+const statusEl = document.getElementById("status");
+const clrBtn = document.getElementById("clr");
+const toastEl = document.getElementById("toast");
+
+let chapterFilter = null;
+let rows = [];
+let sel = -1;
+
+const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+
+function highlight(text, tokens){
+  let html = esc(text);
+  if (!tokens.length) return html;
+  const pat = new RegExp("(" + tokens.map(rx).sort((a,b)=>b.length-a.length).join("|") + ")","gi");
+  return html.replace(pat, "<mark>$1</mark>");
+}
+
+function score(it, tokens){
+  let s = 0;
+  const t = it.title.toLowerCase();
+  for (const tok of tokens){
+    if (it.code === tok) s += 1000;
+    else if (it.code.startsWith(tok)) s += 400;
+    if (t.startsWith(tok)) s += 120;
+    else if (new RegExp("\\b" + rx(tok), "i").test(it.title)) s += 60;
+    else if (t.includes(tok)) s += 20;
+  }
+  if (it.head) s += 8;
+  return s;
+}
+
+function search(query){
+  const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+  let pool = chapterFilter ? ITEMS.filter(i => i.ch === chapterFilter) : ITEMS;
+  if (!tokens.length) return { tokens, hits: pool };
+  const hits = pool.filter(i => tokens.every(t => i.hay.includes(t)));
+  hits.sort((a,b) => score(b,tokens) - score(a,tokens) || a.code.localeCompare(b.code));
+  return { tokens, hits };
+}
+
+function render(){
+  const query = q.value.trim();
+  clrBtn.hidden = !query && !chapterFilter;
+
+  /* idle: chapter board */
+  if (!query && !chapterFilter){
+    rows = []; sel = -1;
+    out.innerHTML =
+      '<div class="grid">' +
+      CHAPTERS.map(c =>
+        '<button class="card" data-ch="'+c.num+'">' +
+          '<div class="num">'+c.num+'</div>' +
+          '<div class="nm">'+esc(c.name)+'</div>' +
+          '<div class="ct">'+c.count+' codes</div>' +
+        '</button>').join("") +
+      '</div>' +
+      '<div class="hint">TYPE TO SEARCH ANY WORD OR CODE &middot; PRESS / TO FOCUS &middot; ENTER COPIES THE SELECTED CODE</div>';
+    statusEl.innerHTML = '<b>'+ITEMS.length+'</b> CODES &middot; '+CHAPTERS.length+' CHAPTERS &middot; TAP A CHAPTER TO BROWSE';
+    out.querySelectorAll(".card").forEach(b => b.onclick = () => { chapterFilter = b.dataset.ch; render(); q.focus(); });
+    return;
+  }
+
+  const { tokens, hits } = search(query);
+  rows = hits; sel = hits.length ? 0 : -1;
+
+  /* status */
+  let bits = ['<b>'+hits.length+'</b> RESULT'+(hits.length===1?"":"S")];
+  if (chapterFilter){
+    const c = CHAPTERS.find(x=>x.num===chapterFilter);
+    bits.push('<button class="chip on" id="unfilter">ATA '+c.num+' '+esc(c.name)+' &times;</button>');
+  } else {
+    const chs = [...new Set(hits.map(h=>h.ch))].slice(0,8);
+    if (chs.length > 1) bits.push(chs.map(n=>'<button class="chip" data-jump="'+n+'">'+n+'</button>').join(" "));
+  }
+  statusEl.innerHTML = bits.join(" ");
+
+  if (!hits.length){
+    out.innerHTML = '<div class="empty">No code matches <span>'+esc(query)+'</span>.<br>' +
+      'Try a single keyword (leak, bleed, slat), a partial code (29, 291), or a component acronym (EEC, PSEU, IDG).</div>';
+    return;
+  }
+
+  /* group by chapter, keep result order */
+  let html = "", last = null;
+  hits.slice(0, 400).forEach((it, i) => {
+    if (it.ch !== last){
+      last = it.ch;
+      html += '<div class="grp">ATA '+it.ch+' &nbsp;'+esc(it.chName)+'</div>';
+    }
+    html += '<div class="row'+(it.head?' head':'')+(i===0?' sel':'')+'" data-i="'+i+'" data-code="'+it.code+'">' +
+      '<span class="code">'+highlight(it.code,tokens)+'</span>' +
+      '<span class="ttl">'+highlight(it.title,tokens)+'</span>' +
+      '<span class="chp">'+it.ch+'</span>' +
+    '</div>';
+  });
+  if (hits.length > 400) html += '<div class="hint">SHOWING FIRST 400 OF '+hits.length+' — NARROW THE SEARCH</div>';
+  out.innerHTML = html;
+
+  out.querySelectorAll(".row").forEach(r => {
+    r.onclick = () => { setSel(+r.dataset.i); copy(r.dataset.code); };
+  });
+  const uf = document.getElementById("unfilter");
+  if (uf) uf.onclick = () => { chapterFilter = null; render(); };
+  statusEl.querySelectorAll("[data-jump]").forEach(b =>
+    b.onclick = () => { chapterFilter = b.dataset.jump; render(); });
+}
+
+function setSel(i){
+  const list = out.querySelectorAll(".row");
+  if (!list.length) return;
+  sel = Math.max(0, Math.min(i, list.length - 1));
+  list.forEach(r => r.classList.remove("sel"));
+  const el = list[sel];
+  el.classList.add("sel");
+  el.scrollIntoView({block:"nearest"});
+}
+
+let toastTimer;
+function copy(code){
+  const item = ITEMS.find(i => i.code === code);
+  const text = code;
+  const done = () => {
+    toastEl.textContent = code + " COPIED — " + (item ? item.title.toUpperCase().slice(0,34) : "");
+    toastEl.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=>toastEl.classList.remove("on"), 1400);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else fallback();
+  function fallback(){
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch(e){}
+    ta.remove(); done();
+  }
+}
+
+q.addEventListener("input", render);
+clrBtn.onclick = () => { q.value=""; chapterFilter=null; render(); q.focus(); };
+
+q.addEventListener("keydown", e => {
+  if (e.key === "ArrowDown"){ e.preventDefault(); setSel(sel+1); }
+  else if (e.key === "ArrowUp"){ e.preventDefault(); setSel(sel-1); }
+  else if (e.key === "Enter"){
+    e.preventDefault();
+    const el = out.querySelectorAll(".row")[sel];
+    if (el) copy(el.dataset.code);
+  } else if (e.key === "Escape"){
+    if (q.value) q.value = ""; else chapterFilter = null;
+    render();
+  }
+});
+
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement !== q){ e.preventDefault(); q.focus(); q.select(); }
+});
+
+render();
+</script>
+</body>
+</html>
